@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  # DQ Dating Skeleton API
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dq-dating-api
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+      - DATABASE_URL=postgresql://dq_user:dq_password@postgres:5432/dq_dating
+      - REDIS_URL=redis://redis:6379
+      - JAVA_OPTS=-Xmx2g -Xms512m
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - dq-network
+    restart: unless-stopped
+
+  # PostgreSQL database for user profiles and skeleton cache
+  postgres:
+    image: postgres:16-alpine
+    container_name: dq-postgres
+    environment:
+      - POSTGRES_DB=dq_dating
+      - POSTGRES_USER=dq_user
+      - POSTGRES_PASSWORD=dq_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - dq-network
+    restart: unless-stopped
+
+  # Redis for caching and rate limiting
+  redis:
+    image: redis:7-alpine
+    container_name: dq-redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - dq-network
+    restart: unless-stopped
+
+  # Adminer for database management (optional, remove in production)
+  adminer:
+    image: adminer:latest
+    container_name: dq-adminer
+    ports:
+      - "8081:8080"
+    networks:
+      - dq-network
+    restart: unless-stopped
+
+networks:
+  dq-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
